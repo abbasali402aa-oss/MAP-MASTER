@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Map Master – نقشہ یادگار</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css">
+<style>
+:root{font-family:system-ui,"Noto Nastaliq Urdu",Arial,sans-serif;color:#17243a;background:#eef3f9}
+*{box-sizing:border-box}body{margin:0;padding:14px}.wrap{max-width:1100px;margin:auto}
+header{background:linear-gradient(120deg,#071c39,#14517b);color:#fff;border:2px solid #d7ae58;border-radius:18px;padding:18px}
+h1{font-size:27px;margin:0}header p{margin:5px 0 0;color:#d9e9f8}
+.panel{background:#fff;border:1px solid #d9e2ee;border-radius:15px;padding:14px;margin:12px 0;box-shadow:0 3px 14px #102b4810}
+h2{font-size:19px;margin:0 0 10px;color:#153e65}
+.controls{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+button,a.btn,select,.upload{font:inherit;border:1px solid #bac9da;border-radius:10px;padding:9px 13px;background:#fff;color:#153e65;text-decoration:none}
+button{background:#174b7a;color:white;border:0;cursor:pointer}button:disabled{opacity:.45}
+input[type=file]{max-width:100%}#map{height:390px;border-radius:12px;z-index:1}
+.note{font-size:13px;color:#5b6c80;line-height:1.7}.stats{display:flex;gap:18px;flex-wrap:wrap;font-weight:700}
+#board{display:grid;gap:3px;max-width:650px;width:100%;aspect-ratio:1/1;margin:12px auto;background:#dce5ef;padding:3px;border-radius:8px}
+.slot{min-width:0;min-height:0;background:#eef2f7;border:1px dashed #9aabc0;overflow:hidden}
+.slot img{width:100%;height:100%;display:block}.slot.correct{outline:3px solid #2a9d68;outline-offset:-3px}
+#tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(75px,1fr));gap:7px;max-width:650px;margin:10px auto}
+.piece{aspect-ratio:1/1;background:#e9eef5;border:2px solid #bdcadd;border-radius:6px;overflow:hidden;cursor:pointer;touch-action:manipulation}
+.piece img{width:100%;height:100%;display:block}.piece.selected{outline:4px solid #e3a52b}
+#preview{display:none;max-width:100%;max-height:320px;margin:10px auto}
+#msg{font-weight:700;text-align:center;color:#187348;min-height:28px}
+.grid2{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:800px){.grid2{grid-template-columns:1fr 1fr}}
+</style></head><body><div class="wrap">
+<header><h1>🧭 MAP MASTER</h1><p>Map Puzzle • Explore • Learn — نقشے دیکھیں، علاقے منتخب کریں اور اپنی یادداشت آزمائیں۔</p></header>
+<section class="panel">
+<h2>1) نقشہ دریافت کریں</h2>
+<div class="controls">
+<input id="search" placeholder="شہر یا مقام لکھیں، مثلاً Lahore" style="flex:1;min-width:180px;padding:10px;border:1px solid #bac9da;border-radius:10px">
+<button id="find">مقام تلاش کریں</button>
+<button id="street">Google Street View کھولیں</button>
+<button id="earth">Google Earth کھولیں</button>
+</div>
+<div id="map" style="margin-top:12px"></div>
+<p class="note">نقشے پر کلک کریں یا مستطیل ڈرا کریں۔ منتخب مقام کے Coordinates نیچے آئیں گے۔ Street View اور Google Earth الگ Google صفحات میں کھلیں گے۔</p>
+<div class="controls"><span>منتخب مقام:</span><b id="coords">ابھی منتخب نہیں</b><button id="clearArea">انتخاب ختم کریں</button></div>
+<p class="note">نوٹ: Google Street View/Earth کی تصاویر اس ایپ میں کاپی یا Puzzle ٹکڑوں میں تبدیل نہیں کی جاتیں۔ ان کی اپنی سروس میں دیکھنے کے بعد Puzzle کے لیے اپنی قانونی طور پر دستیاب نقشہ تصویر اپلوڈ کریں۔</p>
+</section>
+<section class="panel">
+<h2>2) اپنا نقشہ Puzzle بنائیں</h2>
+<div class="controls">
+<label class="upload">نقشہ تصویر اپلوڈ کریں <input id="file" type="file" accept="image/*"></label>
+<label>مشکل:
+<select id="level"><option value="3">آسان — 9 ٹکڑے</option><option value="4" selected>درمیانہ — 16 ٹکڑے</option><option value="5">مشکل — 25 ٹکڑے</option></select></label>
+<button id="start">نیا کھیل / Shuffle</button><button id="peek">مکمل نقشہ دیکھیں</button>
+</div>
+<p class="note">تصویر JPG یا PNG ہو سکتی ہے۔ آپ اپنا نقشہ، اجازت یافتہ OpenStreetMap سے تیار کردہ نقشہ، یا اپنی بنائی ہوئی تصویر استعمال کر سکتے ہیں۔</p>
+</section>
+<section class="panel">
+<div class="stats"><span>⏱ وقت: <b id="time">00:00</b></span><span>🔢 چالیں: <b id="moves">0</b></span><span>✅ درست: <b id="done">0</b>/<b id="total">16</b></span></div>
+<img id="preview" alt="مکمل نقشے کا پیش منظر">
+<div id="msg"></div>
+<div class="grid2"><div><h2>نقشے کے خانے</h2><div id="board"></div></div><div><h2>بکھرے ہوئے ٹکڑے</h2><div id="tray"></div></div></div>
+</section>
+<footer class="note">Map Master prototype • Map data © OpenStreetMap contributors • Google Maps/Street View/Earth are external services.</footer>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+<script>
+let map,marker=null,drawn=null,lat=null,lon=null,image=null,n=4,pieces=[],placed=[],moves=0,seconds=0,tick=null,selected=null;
+const $=id=>document.getElementById(id);
+function setCoords(a,b){lat=a;lon=b;$('coords').textContent=a.toFixed(5)+', '+b.toFixed(5)}
+function initMap(){
+ map=L.map('map').setView([31.5204,74.3587],12);
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+ map.on('click',e=>{if(marker)map.removeLayer(marker);marker=L.marker(e.latlng).addTo(map);setCoords(e.latlng.lat,e.latlng.lng)});
+ const fg=new L.FeatureGroup();map.addLayer(fg);
+ map.addControl(new L.Control.Draw({draw:{polygon:false,polyline:false,circle:false,circlemarker:false,marker:false,rectangle:{shapeOptions:{color:'#d18b32'}}},edit:{featureGroup:fg}}));
+ map.on(L.Draw.Event.CREATED,e=>{fg.clearLayers();drawn=e.layer;fg.addLayer(drawn);let c=drawn.getBounds().getCenter();if(marker)map.removeLayer(marker);marker=L.marker(c).addTo(map);setCoords(c.lat,c.lng)});
+ map.on(L.Draw.Event.EDITED,e=>{e.layers.eachLayer(l=>{let c=l.getBounds().getCenter();setCoords(c.lat,c.lng)})});
+}
+$('find').onclick=async()=>{let q=$('search').value.trim();if(!q)return;try{let r=await fetch('https://nominatim.openstreetmap.org/search?format=json&q='+encodeURIComponent(q));let d=await r.json();if(!d.length){alert('مقام نہیں ملا');return}let x=d[0];map.setView([+x.lat,+x.lon],14);if(marker)map.removeLayer(marker);marker=L.marker([+x.lat,+x.lon]).addTo(map);setCoords(+x.lat,+x.lon)}catch(e){alert('تلاش کے لیے انٹرنیٹ درکار ہے۔')}};
+$('street').onclick=()=>{if(lat===null){alert('پہلے نقشے پر مقام منتخب کریں');return}window.open(`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}`,'_blank')};
+$('earth').onclick=()=>{if(lat===null){window.open('https://earth.google.com/web/','_blank');return}window.open(`https://earth.google.com/web/@${lat},${lon},1500a,35y,0h,0t,0r`,'_blank')};
+$('clearArea').onclick=()=>{lat=lon=null;drawn=null;if(marker)map.removeLayer(marker);marker=null;$('coords').textContent='ابھی منتخب نہیں'};
+function sample(){let c=document.createElement('canvas');c.width=c.height=700;let x=c.getContext('2d');x.fillStyle='#e9eddf';x.fillRect(0,0,700,700);x.strokeStyle='#c6cbbd';x.lineWidth=3;for(let i=40;i<700;i+=70){x.beginPath();x.moveTo(i,0);x.lineTo(i,700);x.stroke();x.beginPath();x.moveTo(0,i);x.lineTo(700,i);x.stroke()}x.strokeStyle='#d49a62';x.lineWidth=20;[[0,180,700,430],[120,0,260,700],[0,570,700,80],[500,0,80,700]].forEach(a=>{x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(a[2],a[3]);x.stroke()});x.fillStyle='#234b6b';x.font='bold 34px sans-serif';x.fillText('MAP MASTER DEMO',160,350);return c.toDataURL()}
+function cropData(i){let r=Math.floor(i/n),c=i%n,cv=document.createElement('canvas');cv.width=cv.height=240;cv.getContext('2d').drawImage(image,c*image.width/n,r*image.height/n,image.width/n,image.height/n,0,0,240,240);return cv.toDataURL()}
+function resetClock(){clearInterval(tick);seconds=0;$('time').textContent='00:00';tick=setInterval(()=>{seconds++;$('time').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')},1000)}
+function start(){n=+$('level').value;let count=n*n;moves=0;selected=null;placed=Array(count).fill(null);pieces=Array.from({length:count},(_,i)=>({id:i,src:cropData(i)})).sort(()=>Math.random()-.5);$('moves').textContent='0';$('done').textContent='0';$('total').textContent=count;$('msg').textContent='';$('preview').style.display='none';resetClock();$('board').style.gridTemplateColumns=`repeat(${n},1fr)`;$('board').innerHTML='';$('tray').innerHTML='';for(let i=0;i<count;i++){let s=document.createElement('div');s.className='slot';s.addEventListener('click',()=>{if(selected!==null)place(selected,i)});$('board').appendChild(s)}pieces.forEach(p=>{let el=document.createElement('div');el.className='piece';el.dataset.id=p.id;let im=document.createElement('img');im.src=p.src;el.appendChild(im);el.onclick=()=>{document.querySelectorAll('.piece').forEach(z=>z.classList.remove('selected'));selected=p.id;el.classList.add('selected')};$('tray').appendChild(el)})}
+function place(id,i){if(placed[i]!==null)return;moves++;$('moves').textContent=moves;if(id===i){placed[i]=id;let im=document.createElement('img');im.src=pieces.find(p=>p.id===id).src;$('board').children[i].appendChild(im);$('board').children[i].classList.add('correct');let el=$('tray').querySelector(`[data-id="${id}"]`);if(el)el.remove();$('done').textContent=placed.filter(x=>x!==null).length;selected=null;if(placed.every(x=>x!==null)){clearInterval(tick);$('msg').textContent=`🎉 مبارک ہو! نقشہ مکمل۔ وقت ${$('time').textContent}، چالیں ${moves}`}}else $('msg').textContent='یہ ٹکڑا درست خانے کا نہیں، دوبارہ کوشش کریں۔'}
+$('start').onclick=()=>{if(!image){image=new Image();image.onload=start;image.src=sample()}else start()};
+$('peek').onclick=()=>{if(!image)return;let p=$('preview');p.src=image.src;p.style.display=p.style.display==='block'?'none':'block'};
+$('file').onchange=e=>{let f=e.target.files[0];if(!f)return;let u=URL.createObjectURL(f),im=new Image();im.onload=()=>{image=im;start()};im.src=u};
+image=new Image();image.onload=start;image.src=sample();initMap();
+</script></body></html>
